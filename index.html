@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#0d0f14" />
+<title>Figure Price Checker</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #171a22;
+    --surface-2: #1f2430;
+    --border: #2a303c;
+    --text: #eef1f6;
+    --text-dim: #9aa3b2;
+    --accent: #6ea8ff;
+    --green: #34c759;
+    --yellow: #ffcc33;
+    --red: #ff453a;
+    --shadow: 0 6px 24px rgba(0,0,0,0.45);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 16px 16px 64px;
+    min-height: 100vh;
+  }
+  header.app-header {
+    text-align: center;
+    padding: 12px 0 20px;
+  }
+  header.app-header h1 {
+    font-size: 22px;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  header.app-header p {
+    margin: 4px 0 0;
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  button {
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    border: none;
+    border-radius: 14px;
+    padding: 16px 20px;
+    width: 100%;
+    cursor: pointer;
+    color: #fff;
+    background: var(--accent);
+    transition: transform 0.05s ease, opacity 0.15s ease;
+    min-height: 56px;
+  }
+  button:active { transform: scale(0.98); }
+  button.secondary {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .btn-row { display: flex; gap: 12px; }
+  .btn-row button { width: 100%; }
+
+  /* Upload / capture */
+  .upload-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .preview-wrap {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #000;
+  }
+  .preview-wrap img {
+    width: 100%;
+    display: block;
+    max-height: 46vh;
+    object-fit: contain;
+  }
+  .hint {
+    color: var(--text-dim);
+    font-size: 14px;
+    text-align: center;
+  }
+  input[type="file"] { display: none; }
+
+  /* Loading */
+  .loader {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 40px 0;
+    text-align: center;
+  }
+  .spinner {
+    width: 46px; height: 46px;
+    border: 4px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader .status { font-size: 18px; font-weight: 600; }
+  .loader .substatus { color: var(--text-dim); font-size: 14px; }
+
+  /* Item card */
+  .item-name { font-size: 21px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .item-meta { color: var(--text-dim); font-size: 15px; margin: 2px 0; }
+  .item-meta strong { color: var(--text); font-weight: 600; }
+  .badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top: 10px;
+  }
+  .badge.high { background: rgba(52,199,89,0.18); color: var(--green); }
+  .badge.medium { background: rgba(255,204,51,0.18); color: var(--yellow); }
+  .badge.low { background: rgba(255,69,58,0.18); color: var(--red); }
+
+  /* Verdict / market price */
+  .market-block { text-align: center; padding: 8px 0 4px; }
+  .market-label { color: var(--text-dim); font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .market-jpy { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 2px; }
+  .market-cad { color: var(--text-dim); font-size: 16px; }
+  .rate-note { color: var(--text-dim); font-size: 12px; margin-top: 6px; }
+
+  /* Gauge */
+  .gauge-wrap { margin: 22px 0 8px; }
+  .gauge {
+    position: relative;
+    height: 26px;
+    border-radius: 13px;
+    overflow: hidden;
+    display: flex;
+  }
+  .gauge .seg-green { background: var(--green); }
+  .gauge .seg-yellow { background: var(--yellow); }
+  .gauge .seg-red { background: var(--red); }
+  .gauge-marker {
+    position: absolute;
+    top: -6px;
+    width: 3px;
+    height: 38px;
+    background: #fff;
+    box-shadow: 0 0 4px rgba(0,0,0,0.6);
+    transform: translateX(-50%);
+    z-index: 3;
+  }
+  .gauge-marker.store { background: var(--accent); width: 4px; }
+  .gauge-labels {
+    position: relative;
+    height: 34px;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .gauge-label {
+    position: absolute;
+    transform: translateX(-50%);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .gauge-label .amt { display: block; color: var(--text); font-weight: 600; font-size: 12px; }
+  .gauge-legend {
+    display: flex; justify-content: center; gap: 16px;
+    margin-top: 14px; font-size: 13px; color: var(--text-dim);
+  }
+  .gauge-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot.green { background: var(--green); }
+  .dot.yellow { background: var(--yellow); }
+  .dot.red { background: var(--red); }
+
+  /* Store price input */
+  .store-block label { display: block; font-weight: 600; margin-bottom: 10px; }
+  .store-input-row { display: flex; align-items: center; gap: 10px; }
+  .yen-prefix { font-size: 24px; font-weight: 700; color: var(--text-dim); }
+  input.store-input {
+    flex: 1;
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 700;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 12px 14px;
+    width: 100%;
+    -moz-appearance: textfield;
+  }
+  input.store-input::-webkit-outer-spin-button,
+  input.store-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .verdict {
+    margin-top: 16px;
+    padding: 18px;
+    border-radius: 14px;
+    text-align: center;
+  }
+  .verdict .v-title { font-size: 26px; font-weight: 800; letter-spacing: 0.01em; }
+  .verdict .v-detail { font-size: 15px; margin-top: 6px; opacity: 0.95; }
+  .verdict.good { background: rgba(52,199,89,0.15); color: var(--green); border: 1px solid rgba(52,199,89,0.4); }
+  .verdict.fair { background: rgba(255,204,51,0.15); color: var(--yellow); border: 1px solid rgba(255,204,51,0.4); }
+  .verdict.bad { background: rgba(255,69,58,0.15); color: var(--red); border: 1px solid rgba(255,69,58,0.4); }
+
+  /* Listings */
+  details.listings { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+  details.listings summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 12px 0;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  details.listings summary::-webkit-details-marker { display: none; }
+  details.listings summary .chev { color: var(--text-dim); transition: transform 0.2s; }
+  details.listings[open] summary .chev { transform: rotate(180deg); }
+  .listing {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+  .listing .l-left { min-width: 0; }
+  .listing .l-source { font-weight: 600; font-size: 15px; }
+  .listing .l-cond { color: var(--text-dim); font-size: 13px; }
+  .listing .l-right { text-align: right; white-space: nowrap; }
+  .listing .l-price { font-weight: 700; font-size: 16px; }
+  .listing a.l-link { color: var(--accent); font-size: 13px; text-decoration: none; }
+
+  .reasoning { color: var(--text-dim); font-size: 14px; margin-top: 14px; line-height: 1.5; }
+
+  /* Notices */
+  .notice {
+    padding: 16px;
+    border-radius: 12px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .notice.warn { background: rgba(255,204,51,0.12); border: 1px solid rgba(255,204,51,0.35); color: #f0d98a; }
+  .notice.error { background: rgba(255,69,58,0.12); border: 1px solid rgba(255,69,58,0.35); color: #ffb0aa; }
+  .notice.info { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); }
+  .raw-text {
+    margin-top: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: #0a0c10;
+    padding: 12px;
+    border-radius: 10px;
+    max-height: 240px;
+    overflow: auto;
+    color: var(--text-dim);
+  }
+  .hidden { display: none !important; }
+  .spacer { height: 8px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="app-header">
+    <h1>Figure Price Checker</h1>
+    <p>Snap a figure → know if the price is good</p>
+  </header>
+
+  <!-- STAGE: UPLOAD -->
+  <div id="stage-upload" class="card">
+    <div class="upload-zone">
+      <div id="preview" class="preview-wrap hidden">
+        <img id="preview-img" alt="preview" />
+      </div>
+      <div id="upload-hint" class="hint">
+        Take a photo of the figure, its box, or the barcode area.
+      </div>
+
+      <input type="file" id="file-camera" accept="image/*" capture="environment" />
+      <input type="file" id="file-picker" accept="image/*" />
+
+      <button id="btn-camera">📷 Take Photo</button>
+      <button id="btn-choose" class="secondary">🖼️ Choose from Library</button>
+
+      <button id="btn-check" class="hidden">Check Prices</button>
+    </div>
+  </div>
+
+  <!-- STAGE: LOADING -->
+  <div id="stage-loading" class="card hidden">
+    <div class="loader">
+      <div class="spinner"></div>
+      <div>
+        <div class="status" id="load-status">Identifying item…</div>
+        <div class="substatus" id="load-substatus">This usually takes 15–30 seconds</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAGE: RESULTS -->
+  <div id="stage-results" class="hidden"></div>
+
+  <!-- STAGE: RESET -->
+  <div id="stage-reset" class="hidden">
+    <button id="btn-again">🔄 Scan Another</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   CONFIG — edit these
+   ========================================================================= */
+const JPY_PER_CAD = 107;               // 1 CAD = 107 JPY. Edit to taste.
+const MODEL = "claude-sonnet-4-6";
+const MAX_TOKENS = 1000;
+const MAX_IMAGE_BYTES = 1_500_000;     // ~1.5MB target for base64-decoded image
+// API key: the environment is expected to inject auth. If you need to set one
+// manually for local testing, put it here (leave "" to rely on the environment).
+const API_KEY = "";
+
+/* =========================================================================
+   State
+   ========================================================================= */
+let imageData = null;      // { base64, mediaType }
+let lastResult = null;     // parsed JSON result
+
+const el = (id) => document.getElementById(id);
+
+/* =========================================================================
+   Image handling — read, resize, compress under ~1.5MB
+   ========================================================================= */
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => compressImage(img);
+    img.onerror = () => showError("Couldn't read that image. Try another photo.");
+    img.src = e.target.result;
+  };
+  reader.onerror = () => showError("Couldn't read that file.");
+  reader.readAsDataURL(file);
+}
+
+function compressImage(img) {
+  // Downscale so the longest edge is at most 1600px, then step quality down
+  // until the base64 payload is comfortably under the size cap.
+  const MAX_EDGE = 1600;
+  let { width, height } = img;
+  const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
+  width = Math.round(width * scale);
+  height = Math.round(height * scale);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, width, height);
+
+  let quality = 0.85;
+  let dataUrl = canvas.toDataURL("image/jpeg", quality);
+  // Rough decoded byte size of base64 payload.
+  const decodedSize = (du) => Math.floor((du.split(",")[1] || "").length * 0.75);
+
+  while (decodedSize(dataUrl) > MAX_IMAGE_BYTES && quality > 0.35) {
+    quality -= 0.1;
+    dataUrl = canvas.toDataURL("image/jpeg", quality);
+  }
+  // Still too big? shrink dimensions once more.
+  if (decodedSize(dataUrl) > MAX_IMAGE_BYTES) {
+    canvas.width = Math.round(width * 0.75);
+    canvas.height = Math.round(height * 0.75);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    dataUrl = canvas.toDataURL("image/jpeg", 0.6);
+  }
+
+  imageData = { base64: dataUrl.split(",")[1], mediaType: "image/jpeg" };
+  el("preview-img").src = dataUrl;
+  el("preview").classList.remove("hidden");
+  el("upload-hint").classList.add("hidden");
+  el("btn-check").classList.remove("hidden");
+}
+
+/* =========================================================================
+   API call — single message, vision + web search
+   ========================================================================= */
+const SYSTEM_PROMPT = `You are an expert appraiser of Japanese anime merchandise (figures, trading cards, plushies, nendoroids, etc.) helping a shopper decide whether a secondhand price is good.
+
+You will receive one photo of a product (or its box / barcode). Do TWO things in this single response:
+
+1. IDENTIFY the item from the photo: exact product name, series, character, manufacturer, product type (prize figure / scale figure / nendoroid / pop-up parade / TCG box / plushie / etc), and release year. If you are not sure, set confidence to "low" and DO NOT guess fake details — leave unknown fields as empty strings.
+
+2. Use the web_search tool to find CURRENT SECONDHAND prices in Japanese yen. Search Japanese sources using Japanese search terms, e.g. "フィギュア 中古 駿河屋 [character/product name]", "[product name] メルカリ 相場", "[product name] まんだらけ". Check these sources in priority order: Surugaya (suruga-ya.jp), Mandarake (mandarake.co.jp), Lashinbang (lashinbang.com), Book Off / Hobby Off, Mercari JP, Yahoo Auctions JP (aucfree or similar for sold prices). Prefer actual current listings and recently SOLD prices over MSRP/retail. Gather several data points across sources.
+
+Then compute:
+- market_price_jpy: the typical current secondhand selling price.
+- good_price_jpy: buy-instantly threshold (a clear bargain, at or below this).
+- fair_price_jpy: a reasonable normal price.
+- bad_price_jpy: above this you are overpaying.
+
+RULES:
+- Respond with ONLY the JSON object below. No prose, no explanation, no markdown code fences.
+- If web search returns NO usable pricing, set all price numbers to 0 and explain in "reasoning" that no listings were found. NEVER invent prices.
+- If you cannot confidently identify the item, still return the JSON with confidence "low" and whatever partial info you have; set prices to 0 unless you found listings for a plausible match.
+- All prices are integers in JPY.
+
+JSON schema (respond with exactly this shape):
+{
+  "item": {
+    "name": "",
+    "series": "",
+    "character": "",
+    "manufacturer": "",
+    "type": "",
+    "release_year": "",
+    "confidence": ""
+  },
+  "prices": {
+    "listings": [
+      { "source": "", "price_jpy": 0, "condition": "", "url": "" }
+    ],
+    "market_price_jpy": 0,
+    "good_price_jpy": 0,
+    "fair_price_jpy": 0,
+    "bad_price_jpy": 0,
+    "reasoning": ""
+  }
+}`;
+
+async function checkPrices() {
+  if (!imageData) return;
+  showStage("loading");
+  el("load-status").textContent = "Identifying item…";
+  el("load-substatus").textContent = "Looking at the photo";
+
+  // Flip the status after a beat so it reflects the search phase.
+  const phaseTimer = setTimeout(() => {
+    el("load-status").textContent = "Checking prices…";
+    el("load-substatus").textContent = "Searching Surugaya, Mandarake, Mercari…";
+  }, 6000);
+
+  const headers = {
+    "content-type": "application/json",
+    "anthropic-version": "2023-06-01",
+    "anthropic-dangerous-direct-browser-access": "true",
+  };
+  if (API_KEY) headers["x-api-key"] = API_KEY;
+
+  const body = {
+    model: MODEL,
+    max_tokens: MAX_TOKENS,
+    system: SYSTEM_PROMPT,
+    tools: [{ type: "web_search_20250305", name: "web_search" }],
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "image",
+            source: {
+              type: "base64",
+              media_type: imageData.mediaType,
+              data: imageData.base64,
+            },
+          },
+          {
+            type: "text",
+            text: "Identify this item and find its current secondhand market price in Japan. Respond with only the JSON object.",
+          },
+        ],
+      },
+    ],
+  };
+
+  try {
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+    clearTimeout(phaseTimer);
+
+    if (!resp.ok) {
+      let detail = "";
+      try {
+        const errJson = await resp.json();
+        detail = errJson.error?.message || JSON.stringify(errJson);
+      } catch (_) {
+        detail = await resp.text().catch(() => "");
+      }
+      showError(`API error (${resp.status}). ${detail}`);
+      return;
+    }
+
+    const data = await resp.json();
+    const rawText = extractText(data);
+    const parsed = parseResult(rawText);
+
+    if (!parsed) {
+      renderRawFallback(rawText);
+      return;
+    }
+    lastResult = parsed;
+    renderResults(parsed);
+  } catch (err) {
+    clearTimeout(phaseTimer);
+    showError("Network error: " + (err && err.message ? err.message : String(err)));
+  }
+}
+
+/* =========================================================================
+   Defensive response parsing
+   ========================================================================= */
+function extractText(data) {
+  // Collect ALL text blocks (find by type, not position) and join.
+  if (!data || !Array.isArray(data.content)) return "";
+  return data.content
+    .filter((b) => b && b.type === "text" && typeof b.text === "string")
+    .map((b) => b.text)
+    .join("\n")
+    .trim();
+}
+
+function parseResult(text) {
+  if (!text) return null;
+  let cleaned = text.trim();
+
+  // Strip markdown fences if present.
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+  // Attempt 1: straight parse.
+  const direct = tryParse(cleaned);
+  if (direct) return normalize(direct);
+
+  // Attempt 2: slice from first { to last }.
+  const first = cleaned.indexOf("{");
+  const last = cleaned.lastIndexOf("}");
+  if (first !== -1 && last !== -1 && last > first) {
+    const slice = cleaned.slice(first, last + 1);
+    const sliced = tryParse(slice);
+    if (sliced) return normalize(sliced);
+  }
+  return null;
+}
+
+function tryParse(s) {
+  try {
+    const obj = JSON.parse(s);
+    if (obj && typeof obj === "object" && (obj.item || obj.prices)) return obj;
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function normalize(obj) {
+  const item = obj.item || {};
+  const prices = obj.prices || {};
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  return {
+    item: {
+      name: item.name || "",
+      series: item.series || "",
+      character: item.character || "",
+      manufacturer: item.manufacturer || "",
+      type: item.type || "",
+      release_year: item.release_year || "",
+      confidence: (item.confidence || "").toLowerCase(),
+    },
+    prices: {
+      listings: Array.isArray(prices.listings)
+        ? prices.listings.map((l) => ({
+            source: (l && l.source) || "",
+            price_jpy: num(l && l.price_jpy),
+            condition: (l && l.condition) || "",
+            url: (l && l.url) || "",
+          }))
+        : [],
+      market_price_jpy: num(prices.market_price_jpy),
+      good_price_jpy: num(prices.good_price_jpy),
+      fair_price_jpy: num(prices.fair_price_jpy),
+      bad_price_jpy: num(prices.bad_price_jpy),
+      reasoning: prices.reasoning || "",
+    },
+  };
+}
+
+/* =========================================================================
+   Formatting helpers
+   ========================================================================= */
+const fmtJPY = (n) => "¥" + Math.round(n).toLocaleString("en-US");
+const toCAD = (jpy) => (jpy / JPY_PER_CAD);
+const fmtCAD = (jpy) => "$" + toCAD(jpy).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " CAD";
+
+function confLabel(c) {
+  if (c === "high") return "High confidence";
+  if (c === "medium") return "Medium confidence";
+  if (c === "low") return "Low confidence";
+  return "Unknown confidence";
+}
+
+/* =========================================================================
+   Rendering
+   ========================================================================= */
+function renderResults(r) {
+  const { item, prices } = r;
+  const hasPrices = prices.market_price_jpy > 0 || prices.listings.some((l) => l.price_jpy > 0);
+  const conf = item.confidence || "low";
+  const idFailed = !item.name && !item.series && !item.character;
+
+  const parts = [];
+
+  // --- Item card ---
+  parts.push(`<div class="card">`);
+  if (idFailed) {
+    parts.push(`<div class="notice warn">Couldn't confidently identify this item from the photo. Try a clearer shot of the box front or nameplate.</div>`);
+  } else {
+    parts.push(`<div class="item-name">${esc(item.name || item.character || "Unknown item")}</div>`);
+    if (item.series) parts.push(`<div class="item-meta"><strong>Series:</strong> ${esc(item.series)}</div>`);
+    if (item.character && item.character !== item.name) parts.push(`<div class="item-meta"><strong>Character:</strong> ${esc(item.character)}</div>`);
+    if (item.manufacturer) parts.push(`<div class="item-meta"><strong>Maker:</strong> ${esc(item.manufacturer)}</div>`);
+    const typeYear = [item.type, item.release_year].filter(Boolean).join(" · ");
+    if (typeYear) parts.push(`<div class="item-meta"><strong>Type:</strong> ${esc(typeYear)}</div>`);
+  }
+  parts.push(`<span class="badge ${["high","medium","low"].includes(conf) ? conf : "low"}">${esc(confLabel(conf))}</span>`);
+  parts.push(`</div>`);
+
+  // --- Verdict / pricing ---
+  if (!hasPrices) {
+    parts.push(`<div class="card"><div class="notice info">No listings found for this item. No price estimate is available — check the sources manually before buying.</div>`);
+    if (prices.reasoning) parts.push(`<div class="reasoning">${esc(prices.reasoning)}</div>`);
+    parts.push(`</div>`);
+  } else {
+    parts.push(renderMarketBlock(prices));
+    parts.push(renderStoreBlock());
+    parts.push(renderListings(prices, item));
+  }
+
+  el("stage-results").innerHTML = parts.join("");
+  showStage("results");
+
+  // Wire up the in-store price input after DOM insertion.
+  if (hasPrices) {
+    const input = el("store-input");
+    if (input) {
+      input.addEventListener("input", () => updateVerdict(prices));
+      input.focus();
+    }
+  }
+}
+
+function renderMarketBlock(prices) {
+  const m = prices.market_price_jpy;
+  return `
+    <div class="card">
+      <div class="market-block">
+        <div class="market-label">Market price</div>
+        <div class="market-jpy">${fmtJPY(m)}</div>
+        <div class="market-cad">≈ ${fmtCAD(m)}</div>
+        <div class="rate-note">rate: 1 CAD = ${JPY_PER_CAD} JPY</div>
+      </div>
+      ${renderGauge(prices)}
+      ${prices.reasoning ? `<div class="reasoning">${esc(prices.reasoning)}</div>` : ""}
+    </div>`;
+}
+
+function renderGauge(prices) {
+  let { good_price_jpy: good, fair_price_jpy: fair, bad_price_jpy: bad, market_price_jpy: market } = prices;
+
+  // Build a sensible scale even if some thresholds are missing/zero.
+  const knowns = [good, fair, bad, market].filter((v) => v > 0);
+  if (knowns.length === 0) return "";
+  const maxKnown = Math.max(...knowns);
+  if (!(good > 0)) good = Math.round(maxKnown * 0.55);
+  if (!(bad > 0)) bad = Math.round(maxKnown * 1.1);
+  if (!(fair > 0)) fair = Math.round((good + bad) / 2);
+
+  const scaleMax = Math.max(bad * 1.25, market * 1.15, maxKnown * 1.25);
+  const pct = (v) => Math.max(0, Math.min(100, (v / scaleMax) * 100));
+
+  const gGood = pct(good);
+  const gBad = pct(bad);
+  const yellowW = Math.max(0, gBad - gGood);
+  const redW = Math.max(0, 100 - gBad);
+
+  const marker = market > 0
+    ? `<div class="gauge-marker" style="left:${pct(market)}%" title="market"></div>`
+    : "";
+
+  // Store-price marker is injected/updated live.
+  const storeMarker = `<div id="store-marker" class="gauge-marker store hidden"></div>`;
+
+  const labels = `
+    <div class="gauge-labels">
+      <div class="gauge-label" style="left:${gGood}%"><span class="amt">${fmtJPY(good)}</span>good</div>
+      <div class="gauge-label" style="left:${gBad}%"><span class="amt">${fmtJPY(bad)}</span>overpriced</div>
+    </div>`;
+
+  return `
+    <div class="gauge-wrap">
+      <div class="gauge">
+        <div class="seg-green" style="width:${gGood}%"></div>
+        <div class="seg-yellow" style="width:${yellowW}%"></div>
+        <div class="seg-red" style="width:${redW}%"></div>
+        ${marker}
+        ${storeMarker}
+      </div>
+      ${labels}
+      <div class="gauge-legend">
+        <span><i class="dot green"></i>Good deal</span>
+        <span><i class="dot yellow"></i>Fair</span>
+        <span><i class="dot red"></i>Overpriced</span>
+      </div>
+    </div>`;
+}
+
+function renderStoreBlock() {
+  return `
+    <div class="card store-block">
+      <label for="store-input">I'm seeing it in-store for…</label>
+      <div class="store-input-row">
+        <span class="yen-prefix">¥</span>
+        <input class="store-input" id="store-input" type="number" inputmode="numeric" placeholder="0" />
+      </div>
+      <div id="verdict-slot"></div>
+    </div>`;
+}
+
+function updateVerdict(prices) {
+  const input = el("store-input");
+  const slot = el("verdict-slot");
+  const marker = el("store-marker");
+  const raw = input.value.trim();
+  if (raw === "" || Number(raw) <= 0) {
+    slot.innerHTML = "";
+    if (marker) marker.classList.add("hidden");
+    return;
+  }
+  const price = Number(raw);
+  const { good_price_jpy: good, bad_price_jpy: bad, market_price_jpy: market } = prices;
+
+  let cls, title;
+  if (good > 0 && price <= good) {
+    cls = "good"; title = "GOOD DEAL";
+  } else if (bad > 0 && price > bad) {
+    cls = "bad"; title = "OVERPRICED";
+  } else {
+    cls = "fair"; title = "FAIR PRICE";
+  }
+
+  const diff = market > 0 ? price - market : 0;
+  let detail = "";
+  if (market > 0) {
+    if (diff < 0) detail = `${fmtJPY(Math.abs(diff))} below market (≈ ${fmtCAD(Math.abs(diff))})`;
+    else if (diff > 0) detail = `${fmtJPY(diff)} above market (≈ ${fmtCAD(diff)})`;
+    else detail = "Right at market price";
+    detail += ` · you'd pay ≈ ${fmtCAD(price)}`;
+  } else {
+    detail = `≈ ${fmtCAD(price)}`;
+  }
+
+  slot.innerHTML = `<div class="verdict ${cls}"><div class="v-title">${title}</div><div class="v-detail">${esc(detail)}</div></div>`;
+
+  // Move the live marker on the gauge.
+  if (marker) {
+    // Recompute scale the same way renderGauge did.
+    let g = good, b = bad, m = market, f = prices.fair_price_jpy;
+    const knowns = [g, f, b, m].filter((v) => v > 0);
+    const maxKnown = Math.max(...knowns);
+    if (!(g > 0)) g = Math.round(maxKnown * 0.55);
+    if (!(b > 0)) b = Math.round(maxKnown * 1.1);
+    const scaleMax = Math.max(b * 1.25, m * 1.15, maxKnown * 1.25);
+    const pos = Math.max(0, Math.min(100, (price / scaleMax) * 100));
+    marker.style.left = pos + "%";
+    marker.classList.remove("hidden");
+  }
+}
+
+function renderListings(prices, item) {
+  const listings = (prices.listings || []).filter((l) => l.source || l.price_jpy > 0);
+  const count = listings.length;
+  const rows = count
+    ? listings.map((l) => {
+        const priceStr = l.price_jpy > 0 ? fmtJPY(l.price_jpy) : "—";
+        const link = l.url
+          ? `<a class="l-link" href="${esc(l.url)}" target="_blank" rel="noopener">view ↗</a>`
+          : "";
+        return `
+          <div class="listing">
+            <div class="l-left">
+              <div class="l-source">${esc(l.source || "Listing")}</div>
+              ${l.condition ? `<div class="l-cond">${esc(l.condition)}</div>` : ""}
+            </div>
+            <div class="l-right">
+              <div class="l-price">${priceStr}</div>
+              ${link}
+            </div>
+          </div>`;
+      }).join("")
+    : `<div class="listing"><div class="l-cond">No individual listings returned.</div></div>`;
+
+  return `
+    <div class="card">
+      <details class="listings">
+        <summary><span>Listings found (${count})</span><span class="chev">▾</span></summary>
+        ${rows}
+      </details>
+    </div>`;
+}
+
+function renderRawFallback(rawText) {
+  el("stage-results").innerHTML = `
+    <div class="card">
+      <div class="notice error">Couldn't parse a clean result from the response. Here's the raw output:</div>
+      <div class="raw-text">${esc(rawText || "(empty response)")}</div>
+    </div>`;
+  showStage("results");
+}
+
+/* =========================================================================
+   Stage / UI control
+   ========================================================================= */
+function showStage(stage) {
+  el("stage-upload").classList.toggle("hidden", stage !== "upload");
+  el("stage-loading").classList.toggle("hidden", stage !== "loading");
+  el("stage-results").classList.toggle("hidden", stage !== "results");
+  // Reset button shows on results (and error) screens.
+  el("stage-reset").classList.toggle("hidden", stage === "upload" || stage === "loading");
+  window.scrollTo(0, 0);
+}
+
+function showError(msg) {
+  el("stage-results").innerHTML = `
+    <div class="card"><div class="notice error">${esc(msg)}</div></div>`;
+  showStage("results");
+}
+
+function reset() {
+  imageData = null;
+  lastResult = null;
+  el("preview-img").src = "";
+  el("preview").classList.add("hidden");
+  el("upload-hint").classList.remove("hidden");
+  el("btn-check").classList.add("hidden");
+  el("file-camera").value = "";
+  el("file-picker").value = "";
+  el("stage-results").innerHTML = "";
+  showStage("upload");
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/* =========================================================================
+   Wire up events
+   ========================================================================= */
+el("btn-camera").addEventListener("click", () => el("file-camera").click());
+el("btn-choose").addEventListener("click", () => el("file-picker").click());
+el("file-camera").addEventListener("change", (e) => handleFile(e.target.files[0]));
+el("file-picker").addEventListener("change", (e) => handleFile(e.target.files[0]));
+el("btn-check").addEventListener("click", checkPrices);
+el("btn-again").addEventListener("click", reset);
+
+showStage("upload");
+</script>
+</body>
+</html>
