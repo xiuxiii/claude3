@@ -518,6 +518,15 @@ async function checkPrices() {
       } catch (_) {
         detail = await resp.text().catch(() => "");
       }
+      // Auth failures get a clear, actionable message instead of a raw code.
+      if (resp.status === 401 || resp.status === 403) {
+        showAuthError(resp.status, detail);
+        return;
+      }
+      if (resp.status === 429) {
+        showError(`Rate limited (429). The API is busy — wait a moment and tap Scan Another. ${detail}`);
+        return;
+      }
       showError(`API error (${resp.status}). ${detail}`);
       return;
     }
@@ -534,8 +543,35 @@ async function checkPrices() {
     renderResults(parsed);
   } catch (err) {
     clearTimeout(phaseTimer);
-    showError("Network error: " + (err && err.message ? err.message : String(err)));
+    // A thrown fetch (vs an HTTP error status) on a cross-origin request is
+    // almost always a CORS/network block. If no key is configured either,
+    // the missing-auth path is the likelier culprit, so point there.
+    if (!API_KEY) {
+      showAuthError(null, err && err.message ? err.message : String(err));
+    } else {
+      showError("Network error — couldn't reach the API (possible CORS or connectivity block). " +
+        (err && err.message ? err.message : String(err)));
+    }
   }
+}
+
+// Missing / rejected credentials: explain plainly and show how to fix it.
+function showAuthError(status, detail) {
+  const codeLine = status ? `The API returned ${status} (authentication failed).` : "The request never reached the API.";
+  el("stage-results").innerHTML = `
+    <div class="card">
+      <div class="notice error">
+        <strong>No API access.</strong> ${esc(codeLine)}
+        ${API_KEY ? "The configured API key was rejected." : "No API key is set, and the environment didn't supply one."}
+      </div>
+      <div class="reasoning">
+        This app calls the Anthropic API directly from your browser, which needs credentials. To fix it, either:
+        <br>• serve this page behind a proxy that injects Anthropic auth, or
+        <br>• open <code>index.html</code> and set the <code>API_KEY</code> constant near the top to your key.
+        ${detail ? `<br><br><span style="opacity:0.7">Details: ${esc(detail)}</span>` : ""}
+      </div>
+    </div>`;
+  showStage("results");
 }
 
 /* =========================================================================
